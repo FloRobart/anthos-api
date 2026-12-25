@@ -7,7 +7,7 @@ coverage
 # Passwords and keys of the production deployment (see README.md)
 secrets/
 # Music files sent to the API in development
-storage/
+/storage/
 
 !.github
 !.gitignore
