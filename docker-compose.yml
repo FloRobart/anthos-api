@@ -1,0 +1,115 @@
+# Production only: no port is published, the API is only reachable through the Traefik reverse proxy.
+
+services:
+  anthos-api:
+    image: florobart/anthos-api:${API_VERSION:-latest}
+    restart: unless-stopped
+
+    # Forwards stop signals to Node and reaps zombie processes, which Node does not do as PID 1
+    init: true
+
+    # On SIGTERM, the API stops accepting requests and lets the ones in progress finish during SHUTDOWN_TIMEOUT
+    # (25 seconds by default, see .env.example). Docker must wait longer than that before killing the container
+    stop_grace_period: 30s
+
+    env_file: .env
+    environment:
+      # Forced so that a wrong value in .env cannot disable the production behaviours (trust proxy, HSTS)
+      APP_ENV: prod
+
+      # Files rather than variables, so the secrets do not appear in docker inspect
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      STREAM_SIGNING_KEY_FILE: /run/secrets/stream_signing_key
+
+      # Folder of the music files: the volume below
+      STORAGE_PATH: /app/storage
+
+    secrets:
+      - source: api_db_password
+        target: db_password
+      - source: api_stream_signing_key
+        target: stream_signing_key
+
+    # The music files sent by the devices. A named volume takes the owner of the folder of the image (the user
+    # 1800) the first time. A folder of the host mounted instead must belong to it: chown -R 1800:1800 <folder>
+    volumes:
+      - track_storage:/app/storage
+
+    networks:
+      # Requests get in through this network, which only Traefik shares
+      - anthos-api-net
+      - anthos-database-net
+      # Outgoing calls only: authentication server
+      - anthos-api-egress-net
+
+    # Privileges
+    # NET_BIND_SERVICE is not needed: Docker allows unprivileged processes to bind port 80 inside a container
+    user: "1800:1800"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+    # Nothing is writable but the volume of the music files: the application logs to stdout.
+    # "ipc: none" also removes /dev/shm, the only writable location left by "read_only".
+    read_only: true
+    ipc: none
+
+    # Resource limits, to contain a denial of service or a memory leak.
+    # The uploads and the streams go through the disk chunk by chunk: each one only holds a few chunks in memory.
+    # Reading the tags of an upload holds its cover (8 MiB at most) and a few chunks of the file.
+    pids_limit: 100
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 1.0
+
+    # Core dumps would contain the secrets held in memory
+    ulimits:
+      core: 0
+
+    # Prevents the logs from filling up the disk of the host
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+    # Written in JavaScript because the image contains neither a shell nor wget.
+    # /health also asks the database and the storage: the container is unhealthy while the API cannot use them
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:80/health', { signal: AbortSignal.timeout(4000) }).then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1));"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+# The top-level names are unique to this repository: the wrapper assembles every repository
+# in one project, where two repositories using the same name would share a single secret.
+secrets:
+  api_db_password:
+    file: ./secrets/db_password
+  api_stream_signing_key:
+    file: ./secrets/stream_signing_key
+
+volumes:
+  # The music files of every user: back it up with the database, as the two must stay together
+  track_storage:
+    name: ${STORAGE_VOLUME_NAME:-anthos_track_storage}
+
+networks:
+  anthos-api-net:
+    name: anthos-api-net
+    internal: true
+
+  # Same definition as in anthos-database: "name" makes both repositories join one network
+  anthos-database-net:
+    name: anthos-database-net
+    internal: true
+
+  # The API needs the outside, but a network with a gateway must not be shared with anyone
+  anthos-api-egress-net:
+    name: anthos-api-egress-net

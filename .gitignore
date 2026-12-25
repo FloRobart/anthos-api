@@ -1,0 +1,15 @@
+.*
+*.log
+node_modules
+dist
+coverage
+.claude/
+# Passwords and keys of the production deployment (see README.md)
+secrets/
+# Music files sent to the API in development
+storage/
+
+!.github
+!.gitignore
+!.dockerignore
+!.*.example
