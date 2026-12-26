@@ -186,7 +186,7 @@ En production, l'API tourne dans l'image `florobart/anthos-api`, publiée sur [D
 
 1. Déployer la base de données depuis le dépôt `anthos-database` : ses migrations et le rôle `anthos_api` doivent être en place avant l'API.
 
-2. Créer le fichier `.env` à partir de `.env.example`, avec `DB_USER=anthos_api` : l'API ne se connecte pas avec le propriétaire de la base, mais avec un rôle qui peut seulement lire et écrire les lignes des tables. Renseigner `CORS_ALLOWED_ORIGINS` avec l'adresse de la version web (`https://anthos.florobart.fr`).
+2. Créer le fichier `.env` à partir de `.env.example`, avec `DB_USER=anthos_api` : l'API ne se connecte pas avec le propriétaire de la base, mais avec un rôle qui peut seulement lire et écrire les lignes des tables. Renseigner `CORS_ALLOWED_ORIGINS` avec l'adresse de la version web (`https://app.anthos.florobart.fr`).
 
 3. Écrire les secrets, chacun seul dans son fichier. Le dossier `secrets/` n'est jamais commité :
     - `secrets/db_password` : le mot de passe du rôle `anthos_api` (le même que `secrets/api_db_password` de `anthos-database`) ;

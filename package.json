@@ -1,6 +1,6 @@
 {
   "name": "anthos-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Anthos est un lecteur de musique locale avec lecture aléatoire pondérée. Cette API synchronise la bibliothèque, les fréquences de lecture, les playlists et les fichiers de musique entre les appareils.",
   "main": "src/server.ts",
   "scripts": {
